@@ -55,7 +55,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'role' => 'integer',
         'email_verified_at',
-        今回はメール認証済みに管理者からの操作はないため不要,
+        // 今回はメール認証済みに管理者からの操作はないため不要,
     ];
 
     // 1つのユーザーは複数の勤怠実績を持つ

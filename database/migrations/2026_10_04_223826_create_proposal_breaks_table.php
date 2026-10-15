@@ -15,8 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('application_id')->constrained()->cascadeOnDelete();
             $table->foreignId('attendance_break_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->timestamp('new_clock_in')->nullable();
-            $table->timestamp('new_clock_out')->nullable();
+            $table->timestamp('new_break_in')->nullable();
+            $table->timestamp('new_break_out')->nullable();
             $table->timestamps();
         });
     }

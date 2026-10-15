@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->date('target_month');
             $table->timestamps();
-            $table->unique(['user_id', 'month']);
+            $table->unique(['user_id', 'target_month']);
         });
     }
 

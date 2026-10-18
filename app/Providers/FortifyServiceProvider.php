@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 // use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable; たぶんいらないから後で消す
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -21,7 +22,24 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Fortify が LogoutResponse インターフェースを必要とした時に、自作の処理を返すよう上書きする
+        $this->app->singleton(LogoutResponse::class, function ($app) {
+            return new class implements LogoutResponse
+            {
+                public function toResponse($request)
+                {
+                    // 直前のページやリクエストURLで管理者か一般ユーザーかを判定
+                    $referer = $request->headers->get('referer');
+
+                    // adminが含まれる場合管理者用のログインページにリダイレクト
+                    if ($referer && str_contains($referer, '/admin')) {
+                        return redirect()->route('admin.login');
+                    }
+
+                    return redirect()->route('login');
+                }
+            };
+        });
     }
 
     /**
@@ -50,7 +68,7 @@ class FortifyServiceProvider extends ServiceProvider
         // 管理者用ログインフォームのビュー指定
         Fortify::loginView(function (Request $request) {
 
-            // URLが /admin/login で名前付きルートをadmin.loginでルーティングで設定しておく
+            // 管理者用ルート画面指定
             if ($request->is('admin/login') || $request->routeIs('admin.login')) {
                 return view('admin.admin-login');
             }

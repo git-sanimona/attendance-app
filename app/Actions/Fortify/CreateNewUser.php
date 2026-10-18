@@ -39,8 +39,8 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
             'role' => User::ROLE_USER, // 定数０:一般ユーザーを割り当て
-            'scheduled_work_start' => ['required', 'date_format:H:i'],
-            'scheduled_work_end' => ['required', 'date_format:H:i'],
+            'scheduled_work_start' => '09:00',
+            'scheduled_work_end' => '18:00',
         ]);
     }
 }

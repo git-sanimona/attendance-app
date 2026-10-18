@@ -8,16 +8,93 @@ use Illuminate\Support\Facades\DB;
 
 class AttendanceService
 {
+    // 本日の打刻チェックと出勤データの登録
+    public function clockIn(int $userId): bool
+    {
+        return DB::transaction(function () use ($userId) {
+            $today = Carbon::today()->format('Y-m-d');
+
+            $exists = AttendanceRecord::where('user_id', $userId)
+                ->where('date', $today)
+                ->exists();
+
+            // 今日の勤務データがあれば既に出勤済み
+            if ($exists) {
+                return false;
+            }
+
+            AttendanceRecord::create([
+                'user_id' => $userId,
+                'date' => Carbon::today(),
+                'clock_in' => Carbon::now(),
+            ]);
+
+            return true;
+        });
+    }
+
     /**
      * 退勤打刻処理（労働時間・休憩時間を計算して保存）
      */
     public function clockOut(AttendanceRecord $attendance, ?Carbon $clockOutTime = null): AttendanceRecord
     {
         return DB::transaction(function () use ($attendance, $clockOutTime) {
-            $attendance->clock_out = $clockOutTime ?? now();
+            $now = $clockOutTime ?? now();
+
+            // 休憩終了データがない(休憩中)で退勤を押したら休憩を自動終了
+            $latestBreak = $attendance->breaks()
+                ->whereNull('break_out')
+                ->first();
+
+            if ($latestBreak) {
+                $latestBreak->update(['break_out' => $now]);
+            }
+
+            // 退勤時刻を設定
+            $attendance->clock_out = $now;
+
+            // 休憩データを再取得して実働勤務時間と休憩時間を計算、保存する。
             $attendance->load('breaks');
 
             return $this->calculateTimeSave($attendance);
+        });
+    }
+
+    public function breakIn(AttendanceRecord $attendance): bool
+    {
+        return DB::transaction(function () use ($attendance): bool {
+            $hasBreak = $attendance->breaks()
+                ->whereNull('break_out')
+                ->exists();
+
+            if ($hasBreak) {
+                return false;
+            }
+
+            $attendance->breaks()->create([
+                'break_in' => Carbon::now(),
+            ]);
+
+            return true;
+        });
+    }
+
+    public function breakOut(AttendanceRecord $attendance): bool
+    {
+        return DB::transaction(function () use ($attendance) {
+            $latestBreak = $attendance->breaks()
+                ->whereNull('break_out')
+                ->first();
+
+            if (! $latestBreak) {
+                return false;
+            }
+
+            $latestBreak->update([
+                'break_out' => Carbon::now(),
+            ]);
+
+            return true;
         });
     }
 

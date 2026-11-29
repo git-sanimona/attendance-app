@@ -9,7 +9,8 @@
         <div class="detail__header">
             <h1 class="content__header--item">勤怠詳細</h1>
         </div>
-        <form class="form" action="{{ url('/attendance/' . $attendanceRecord['id']) }}" method="post">
+        <!--url('/attendance/' . $attendanceRecord['id'])をパスに合わせて変更-->
+        <form class="form" action="{{ url('admin/attendance/' . $attendanceRecord['id']) }}" method="post">
             @csrf
                 <div class="form__content">
                     <div class="form__group">

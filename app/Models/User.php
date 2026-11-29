@@ -54,7 +54,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'role' => 'integer',
-        'email_verified_at',
+        // 'email_verified_at',
         // 今回はメール認証済みに管理者からの操作はないため不要,
     ];
 
@@ -84,10 +84,10 @@ class User extends Authenticatable
      *}
      */
 
-    // 【追加リレーション】本日の勤怠実績（複数の勤怠レコードから1対1で日付カラムの最新(最大のデータ)１件を取得）
-    public function latestAttendanceRecord(): HasOne
+    // 【追加リレーション】本日の勤怠実績
+    public function todayAttendanceRecord(): HasOne
     {
-        return $this->hasOne(AttendanceRecord::class)->latestOfMany('id');
+        return $this->hasOne(AttendanceRecord::class)->whereDate('date', now());
     }
 
     // 【経由リレーション】ユーザーが持つ全ての休憩実績を取得（User -> AttendanceRecord -> AttendanceBreak）
@@ -107,13 +107,13 @@ class User extends Authenticatable
     {
         return Attribute::make(
             get: function () {
-                $todayRecord = $this->latestAttendanceRecord;
+                $todayRecord = $this->todayAttendanceRecord;
 
                 if (! $todayRecord) {
                     return '勤務外';
                 }
 
-                if (! $todayRecord || $todayRecord->clock_out !== null) {
+                if ($todayRecord->clock_out !== null) {
                     return '退勤済';
                 }
 

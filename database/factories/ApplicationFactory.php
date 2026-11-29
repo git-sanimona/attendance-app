@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Application;
 use App\Models\AttendanceRecord;
+use App\Models\ProposalBreak;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -54,6 +55,30 @@ class ApplicationFactory extends Factory
             // 申請日時
             'application_date' => fn () => Carbon::instance(fake()->dateTimeBetween('-7 days', 'now')),
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Application $application) {
+            // 親（Application）に紐づく元々の勤怠データの休憩を取得してループ
+            if ($application->attendanceRecord) {
+                $application->attendanceRecord->breaks->each(function ($break, $index) use ($application) {
+
+                    $date = Carbon::parse($application->new_date)->format('Y-m-d');
+                    $breakIn = $break->break_in ? Carbon::parse($break->break_in) : null;
+                    $breakOut = $break->break_out ? Carbon::parse($break->break_out) : null;
+
+                    ProposalBreak::factory()
+                        ->sequenceBreak($index + 1)
+                        ->create([
+                            'application_id' => $application->id,
+                            'attendance_break_id' => $break->id,
+                            'new_break_in' => $breakIn ? Carbon::parse("{$date} ".$breakIn->format('H:i:s')) : Carbon::parse("{$date} 12:00:00"),
+                            'new_break_out' => $breakOut ? Carbon::parse("{$date} ".$breakOut->format('H:i:s')) : Carbon::parse("{$date} 12:50:00"),
+                        ]);
+                });
+            }
+        });
     }
 
     // 承認待ちのState

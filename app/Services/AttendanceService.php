@@ -15,7 +15,7 @@ class AttendanceService
             $today = Carbon::today()->format('Y-m-d');
 
             $exists = AttendanceRecord::where('user_id', $userId)
-                ->where('date', $today)
+                ->whereDate('date', $today)
                 ->exists();
 
             // 今日の勤務データがあれば既に出勤済み
@@ -39,6 +39,12 @@ class AttendanceService
     public function clockOut(AttendanceRecord $attendance, ?Carbon $clockOutTime = null): AttendanceRecord
     {
         return DB::transaction(function () use ($attendance, $clockOutTime) {
+
+            // 退勤済みだったらそのまま返す
+            if ($attendance->clock_out !== null) {
+                return $attendance;
+            }
+
             $now = $clockOutTime ?? now();
 
             // 休憩終了データがない(休憩中)で退勤を押したら休憩を自動終了

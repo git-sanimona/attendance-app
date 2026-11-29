@@ -28,16 +28,13 @@ class Application extends Model
         'application_date',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'approval_status' => 'integer',
-            'new_date' => 'date',
-            'new_clock_in' => 'datetime',
-            'new_clock_out' => 'datetime',
-            'application_date' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'approval_status' => 'integer',
+        'new_date' => 'date',
+        'new_clock_in' => 'datetime',
+        'new_clock_out' => 'datetime',
+        'application_date' => 'datetime',
+    ];
 
     // 承認ステータスのアクセサ。ステータスを日本語文字列にしてBladeに渡す。
     protected function approvalStatus(): Attribute

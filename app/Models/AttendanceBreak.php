@@ -16,13 +16,10 @@ class AttendanceBreak extends Model
         'break_out',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'break_in' => 'datetime',
-            'break_out' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'break_in' => 'datetime',
+        'break_out' => 'datetime',
+    ];
 
     // 1つの休憩は1つの勤怠に紐づく
     public function attendanceRecord(): BelongsTo

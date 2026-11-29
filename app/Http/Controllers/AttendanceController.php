@@ -22,7 +22,7 @@ class AttendanceController extends Controller
         $user = auth()->user();
 
         // ユーザーに紐づく最新の勤怠リレーションを事前読み込み
-        $user->load('latestAttendanceRecord.breaks');
+        $user->load('todayAttendanceRecord.breaks');
 
         // Bladeに渡す日付と時刻のフォーマット
         $now = Carbon::now();
@@ -60,7 +60,7 @@ class AttendanceController extends Controller
     protected function clockOut(): RedirectResponse
     {
         $user = auth()->user();
-        $attendance = $user->latestAttendanceRecord;
+        $attendance = $user->todayAttendanceRecord;
 
         // もし本日の勤怠打刻がない、または退勤打刻がある場合はリダイレクト
         if (! $attendance || $attendance->clock_out !== null) {
@@ -77,8 +77,8 @@ class AttendanceController extends Controller
     {
         // 本日の勤怠があり。かつステータスが出勤中の場合、休憩開始データの登録
         $user = auth()->user();
-        $user->load('latestAttendanceRecord.breaks');
-        $attendance = $user->latestAttendanceRecord;
+        $user->load('todayAttendanceRecord.breaks');
+        $attendance = $user->todayAttendanceRecord;
 
         if (! $attendance || $user->attendance_status !== '出勤中') {
             return redirect()->back();
@@ -94,9 +94,9 @@ class AttendanceController extends Controller
     {
         // 休憩中の場合、休憩終了データを更新
         $user = auth()->user();
-        $user->load('latestAttendanceRecord.breaks');
+        $user->load('todayAttendanceRecord.breaks');
 
-        $attendance = $user->latestAttendanceRecord;
+        $attendance = $user->todayAttendanceRecord;
 
         if (! $attendance || $user->attendance_status !== '休憩中') {
             return redirect()->back();

@@ -9,7 +9,8 @@
         <div class="detail__header">
             <h1 class="content__header--item">勤怠詳細</h1>
         </div>
-        <form class="form" action="{{ url('/attendance/' . $data['id']) }}" method="post">
+        <!-- パスを/attendance/から指定に合わせて変更　-->
+        <form class="form" action="{{ url('/attendance/detail/' . $data['id']) }}" method="post">
             @csrf
 
             @if (is_null($data['application']))

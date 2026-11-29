@@ -17,13 +17,10 @@ class ProposalBreak extends Model
         'new_break_out',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'new_break_in' => 'datetime',
-            'new_break_out' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'new_break_in' => 'datetime',
+        'new_break_out' => 'datetime',
+    ];
 
     // 一つの休憩リクエストは1つの休憩実績に紐づく
     public function attendanceBreak(): BelongsTo

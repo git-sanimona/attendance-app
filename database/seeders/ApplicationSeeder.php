@@ -3,9 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Application;
-use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
-use App\Models\ProposalBreak;
 use Illuminate\Database\Seeder;
 
 class ApplicationSeeder extends Seeder
@@ -24,7 +22,7 @@ class ApplicationSeeder extends Seeder
 
         // 承認待ちの修正申請を作成
         foreach ($attendances as $attendance) {
-            if (fake()->boolean(20)) {
+            if (fake()->boolean(10)) {
                 $application = Application::factory()
                     ->pending()
                     ->create([
@@ -32,16 +30,6 @@ class ApplicationSeeder extends Seeder
                         'attendance_record_id' => $attendance->id,
                         'new_date' => $attendance->date,
                     ]);
-
-                // 紐づく休憩データがあれば、その休憩の修正案も作成
-                $attendance->breaks->each(function (AttendanceBreak $break, int $index) use ($application) {
-                    ProposalBreak::factory()
-                        ->sequenceBreak($index + 1)
-                        ->for($application)
-                        ->create([
-                            'attendance_break_id' => $break->id,
-                        ]);
-                });
             }
             // さらに10％の確率で承認済みの申請を作成
             elseif (fake()->boolean(10)) {
@@ -52,16 +40,6 @@ class ApplicationSeeder extends Seeder
                         'attendance_record_id' => $attendance->id,
                         'new_date' => $attendance->date,
                     ]);
-
-                // 承認済みの休憩の提案を作成
-                $attendance->breaks->each(function (AttendanceBreak $break, int $index) use ($application) {
-                    ProposalBreak::factory()
-                        ->sequenceBreak($index + 1)
-                        ->for($application)
-                        ->create([
-                            'attendance_break_id' => $break->id,
-                        ]);
-                });
             }
         }
     }

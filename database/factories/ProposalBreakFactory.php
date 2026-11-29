@@ -65,7 +65,7 @@ class ProposalBreakFactory extends Factory
                 ? Carbon::parse($application->new_date)->format('Y-m-d')
                 : Carbon::today()->format('Y-m-d');
 
-            $startBreak = [1 => '12:00:00', 2 => '15:00:00', 3 => '17:00:00'];
+            $startBreak = [1 => '12:30:00', 2 => '15:00:00', 3 => '17:00:00'];
             $time = $startBreak[$index] ?? '17:00:00';
             $breakTime = $minutes ?? ($index === 1 ? 60 : 15);
             $breakIn = Carbon::parse("{$date} {$time}");

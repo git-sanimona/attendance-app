@@ -29,7 +29,7 @@ Route::prefix('admin')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('admin.logout');
 });
-// 管理者用一覧表示
+
 Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/attendance/list', [AdminRecordController::class, 'index'])->name('admin.index');
 
@@ -39,13 +39,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/staff/list', [AdminRecordController::class, 'staffList'])->name('admin.staffList');
 
     Route::get('/attendance/staff/{user}', [AdminRecordController::class, 'staffShow'])->name('admin.staffShow');
-    Route::post('/attendance/staff/{user}', [AdminRecordController::class, 'staffShow'])->name('admin');
+    Route::post('/attendance/staff/{user}', [AdminRecordController::class, 'staffShow'])->name('admin.staffShow.csv');
 });
 
 // 管理者用承認画面へのルーティング
 Route::middleware('admin')->group(function () {
-    Route::get('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appShow'])->name('application.show');
-    Route::post('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appUpdate'])->name('application.update');
+    Route::get('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appShow'])->name('adminApp.show');
+    Route::post('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appUpdate'])->name('adminApp.update');
 
 });
 
@@ -67,7 +67,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/attendance/detail/{attendance}', [AttendanceRecordController::class, 'store'])->name('detail.store');
 
 });
-
+// 一般ユーザー、管理者共通の申請一覧画面へのルーティング
 Route::middleware(['auth', 'stamp.correction'])->group(function () {
-    Route::get('/stamp_correction_request/list', [AttendanceRecordController::class, 'requestIndex'])->name('stamp_correction_request.requestIndex');
+    Route::get('/stamp_correction_request/list', [AttendanceRecordController::class, 'requestIndex'])->name('stamp.requestIndex');
 });

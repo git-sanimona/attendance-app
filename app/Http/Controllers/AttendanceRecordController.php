@@ -128,7 +128,7 @@ class AttendanceRecordController extends Controller
             }
         }
 
-        return redirect()->route('stamp_correction_request.requestIndex');
+        return redirect()->route('stamp.requestIndex');
     }
 
     // 勤怠の修正申請一覧

@@ -63,7 +63,7 @@ class UpdateAttendanceRequest extends FormRequest
                 'after:clock_in',
                 'before:clock_out',
             ],
-            'comment' => ['nullable', 'string'],
+            'comment' => ['required', 'string'],
         ];
     }
 

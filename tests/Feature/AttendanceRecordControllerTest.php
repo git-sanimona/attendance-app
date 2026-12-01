@@ -287,31 +287,127 @@ class AttendanceRecordControllerTest extends TestCase
         $user = User::factory()->create();
         $attendance = AttendanceRecord::factory()->create(['user_id' => $user->id]);
         $application = Application::factory()
-            ->has(ProposalBreak::factory(), 'proposalBreaks')
             ->create([
                 'user_id' => $user->id,
                 'attendance_record_id' => $attendance->id,
             ]);
-        $admin = User::find(3);
+        $break = ProposalBreak::factory()->create([
+            'application_id' => $application->id,
+            'new_break_in' => '13:00',
+            'new_break_out' => '14:00',
+        ]);
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
 
         $response = $this->actingAs($admin)
-            ->put(route('application.update', $application), [
+            ->post(route('application.update', $application), [
                 'clock_in' => $application->new_clock_in,
-                'clock_out' => $application->clock_out,
-                'break_in' => $application->proposalBreaks(),
-                'break_out' => $application->proposalBreaks(),
+                'clock_out' => $application->new_clock_out,
+                'break_in' => [$break->new_break_in],
+                'break_out' => [$break->new_break_out],
                 'comment' => $application->comment,
             ]);
 
-        $response->assertRedirect(route('application.index'));
+        $response->assertRedirect(route('stamp.requestIndex'));
+
         $this->assertDatabaseHas('attendance_records', [
             'id' => $attendance->id,
             'clock_in' => $application->new_clock_in,
-            'clock_out' => $application->clock_out,
-            'break_in' => $application->proposalBreaks(),
-            'break_out' => $application->proposalBreaks(),
+            'clock_out' => $application->new_clock_out,
             'comment' => $application->comment,
         ]);
 
+        $this->assertDatabaseHas('attendance_breaks', [
+            'attendance_record_id' => $attendance->id,
+            'break_in' => $break->new_break_in,
+            'break_out' => $break->new_break_out,
+        ]);
+    }
+
+    /** @test */
+    public function 「承認待ち」にログインユーザーが行った申請が全て表示されている(): void
+    {
+        $user = User::factory()->create();
+        $attendance = AttendanceRecord::factory()
+            ->has(AttendanceBreak::factory(), 'breaks')
+            ->create(['user_id' => $user->id]);
+
+        $response = $this->actingAs($user)
+            ->post(route('detail.store', $attendance), [
+                'new_clock_in' => '07:00',
+                'new_clock_out' => '16:30',
+                'comment' => 'テスト',
+            ]);
+
+        $response->assertRedirect(route('stamp.requestIndex'));
+
+        $this->assertDatabaseHas('applications', [
+            'user_id' => $user->id,
+            'attendance_record_id' => $attendance->id,
+            'approval_status' => Application::STATUS_PENDING,
+            'comment' => 'テスト',
+        ]);
+    }
+
+    /** @test */
+    public function 「承認済み」に管理者が承認した修正申請が全て表示されている(): void
+    {
+        $user = User::factory()->create();
+        $attendance = AttendanceRecord::factory()->create(['user_id' => $user->id]);
+        $application = Application::factory()
+            ->create([
+                'user_id' => $user->id,
+                'attendance_record_id' => $attendance->id,
+                'approval_status' => Application::STATUS_PENDING,
+                'comment' => '承認テストコメント',
+            ]);
+        $break = ProposalBreak::factory()->create([
+            'application_id' => $application->id,
+            'new_break_in' => '13:00',
+            'new_break_out' => '14:00',
+        ]);
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $response = $this->actingAs($admin)
+            ->post(route('application.update', $application), [
+                'clock_in' => $application->new_clock_in,
+                'clock_out' => $application->new_clock_out,
+                'break_in' => [$break->new_break_in],
+                'break_out' => [$break->new_break_out],
+                'comment' => $application->comment,
+            ]);
+
+        $response->assertRedirect(route('stamp.requestIndex'));
+
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'user_id' => $user->id,
+            'attendance_record_id' => $attendance->id,
+            'approval_status' => Application::STATUS_APPROVED,
+            'comment' => $application->comment,
+        ]);
+    }
+
+    /** @test */
+    public function 各申請の「詳細」を押下すると勤怠詳細画面に遷移する(): void
+    {
+        $user = User::factory()->create();
+        $attendance = AttendanceRecord::factory()
+            ->has(AttendanceBreak::factory(), 'breaks')
+            ->create(['user_id' => $user->id]);
+        $application = Application::factory()
+            ->create([
+                'user_id' => $user->id,
+                'attendance_record_id' => $attendance->id,
+                'comment' => '詳細テストコメント',
+            ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('application.show', $application));
+
+        $response->assertStatus(200);
+        $response->assertViewIs('user.user-detail');
+        $response->assertViewHas('data');
     }
 }

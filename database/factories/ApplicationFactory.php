@@ -21,20 +21,17 @@ class ApplicationFactory extends Factory
      */
     public function definition(): array
     {
+        $date = Carbon::today()->format('Y-m-d');
+
         return [
-            // 申請を行うユーザーの取得
             'user_id' => User::factory(),
-            // 対象勤怠の取得
             'attendance_record_id' => AttendanceRecord::factory(),
-            // 承認ステータスのデフォルトを承認待ち(０)に設定
             'approval_status' => Application::STATUS_PENDING,
-            // 修正後の日付(親勤怠の日付があればその日付を、なければ今日の日付を返す)
             'new_date' => function (array $attributes) {
                 $attendance = AttendanceRecord::find($attributes['attendance_record_id']);
 
                 return $attendance ? $attendance->date : Carbon::today()->format('Y-m-d');
             },
-            // 修正後の出勤時間(定時前の　8:30)
             'new_clock_in' => function (array $attributes) {
                 $date = $attributes['new_date'] instanceof Carbon
                     ? $attributes['new_date']->format('Y-m-d')
@@ -42,7 +39,6 @@ class ApplicationFactory extends Factory
 
                 return Carbon::parse("{$date} 08:30:00");
             },
-            // 修正後の退勤時間
             'new_clock_out' => function (array $attributes) {
                 $date = $attributes['new_date'] instanceof Carbon
                     ? $attributes['new_date']->format('Y-m-d')
@@ -50,9 +46,7 @@ class ApplicationFactory extends Factory
 
                 return Carbon::parse("{$date} 18:30:00");
             },
-            // 修正理由のコメント
             'comment' => fn () => fake()->realText(30),
-            // 申請日時
             'application_date' => fn () => Carbon::instance(fake()->dateTimeBetween('-7 days', 'now')),
         ];
     }
@@ -60,7 +54,6 @@ class ApplicationFactory extends Factory
     public function configure(): static
     {
         return $this->afterCreating(function (Application $application) {
-            // 親（Application）に紐づく元々の勤怠データの休憩を取得してループ
             if ($application->attendanceRecord) {
                 $application->attendanceRecord->breaks->each(function ($break, $index) use ($application) {
 

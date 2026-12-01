@@ -20,7 +20,6 @@ class AdminRecordController extends Controller
     // 全スタッフの日次勤怠一覧表示
     public function index(Request $request)
     {
-        // 表示する日付の取得
         $date = $request->query('date')
             ? Carbon::parse($request->query('date'))
             : Carbon::today();
@@ -46,10 +45,8 @@ class AdminRecordController extends Controller
     // 勤怠詳細表示
     public function show(AttendanceRecord $attendance)
     {
-        // 管理者かPolicyでチェック
         $this->authorize('view', $attendance);
 
-        // 元となる勤怠データ
         $user = $attendance->user;
         $attendanceRecord = [
             'id' => $attendance->id,
@@ -69,9 +66,9 @@ class AdminRecordController extends Controller
         return view('admin.admin-detail', compact('attendanceRecord', 'user'));
     }
 
+    // 勤怠の更新
     public function update(UpdateAttendanceRequest $request, AttendanceRecord $attendance)
     {
-        // 管理者かPolicyでチェック
         $this->authorize('update', $attendance);
 
         $validated = $request->validated();
@@ -131,7 +128,6 @@ class AdminRecordController extends Controller
     // 特定のスタッフの月次勤怠勤怠一覧表示
     public function staffShow(Request $request, User $user)
     {
-        //
         $inputDate = $request->input('date');
         $date = $inputDate ? Carbon::parse($inputDate) : Carbon::today();
 
@@ -148,7 +144,6 @@ class AdminRecordController extends Controller
                 return Carbon::parse($record->date)->format('Y-m-d');
             });
 
-        // 指定の日数(１ヶ月)をループ
         $formattedAttendanceRecords = [];
         $period = $startOfMonth->daysUntil($endOfMonth);
 
@@ -175,6 +170,7 @@ class AdminRecordController extends Controller
         ));
     }
 
+    // 修正申請の詳細
     public function appShow(Request $request, Application $application)
     {
         $this->authorize('view', $application);
@@ -189,6 +185,7 @@ class AdminRecordController extends Controller
         return view('admin.admin-application-detail', compact('user', 'application'));
     }
 
+    // 修正申請の承認
     public function appUpdate(Request $request, Application $application)
     {
         $this->authorize('update', $application);
@@ -234,6 +231,6 @@ class AdminRecordController extends Controller
             ]);
         });
 
-        return redirect()->route('stamp_correction_request.requestIndex');
+        return redirect()->route('stamp.requestIndex');
     }
 }

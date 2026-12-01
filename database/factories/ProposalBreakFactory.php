@@ -21,10 +21,8 @@ class ProposalBreakFactory extends Factory
     public function definition(): array
     {
         return [
-            // 紐づく申請と元の休憩実績の取得
             'application_id' => Application::factory(),
             'attendance_break_id' => AttendanceBreak::factory(),
-            // 修正後の休憩開始時間
             'new_break_in' => function (array $attributes) {
                 if (isset($attributes['new_break_in'])) {
                     return $attributes['new_break_in'];
@@ -36,7 +34,6 @@ class ProposalBreakFactory extends Factory
                 return Carbon::parse("{$date} 12:00:00");
             },
 
-            // 修正後の休憩終了時間
             'new_break_out' => function (array $attributes) {
                 if (array_key_exists('new_break_out', $attributes)) {
                     return $attributes['new_break_out'];
@@ -56,7 +53,6 @@ class ProposalBreakFactory extends Factory
     {
         return $this->state(function (array $attributes) use ($index, $minutes) {
 
-            // Applicationのモデルインスタンスであればそのまま使う。なければnull。
             $application = $attributes['application_id'] instanceof Application
                 ? $attributes['application_id']
                 : null;

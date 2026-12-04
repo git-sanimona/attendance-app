@@ -20,8 +20,7 @@
             <a class="header__logo" href="/">
                 <img class="header__logo--img" src="{{ asset('images/logo.svg') }}" alt="logo">
             </a>
-            <!--admin_statusではなくroleカラムに合わせてUserモデルで設定した管理者判定用のisAdmin()を使用-->
-            @if(Auth::check() && Auth::user()->isAdmin())
+            @if(Auth::check() && Auth::user()->admin_status)
                 <form action="/admin/logout" method="post">
                     @csrf
                     <nav class="inner__group">

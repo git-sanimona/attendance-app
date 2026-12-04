@@ -58,6 +58,7 @@
                     </td>
                     <td class="table__description">
                         @if (!empty($attendanceRecords['id']))
+                            <!--パズに合わせて'/attendance/'を変更-->
                             <a class="table__item--detail-link"
                                 href="{{ url('admin/attendance/' . $attendanceRecords['id']) }}">詳細</a>
                         @endif

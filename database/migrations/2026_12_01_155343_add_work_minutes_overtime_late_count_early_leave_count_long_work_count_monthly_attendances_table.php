@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('monthly_attendances', function (Blueprint $table) {
+        Schema::table('monthly_attendances', function (Blueprint $table) {
             $table->unsignedInteger('work_minutes')->default(0)->after('target_month');
             $table->unsignedInteger('overtime')->default(0)->after('work_minutes');
             $table->unsignedInteger('late_count')->default(0)->after('overtime');

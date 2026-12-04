@@ -66,6 +66,8 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/attendance/detail/{attendance}', [AttendanceRecordController::class, 'store'])->name('detail.store');
 
+    Route::get('/attendance/report', [AttendanceRecordController::class, 'reportIndex'])->name('report.index');
+
 });
 // 一般ユーザー、管理者共通の申請一覧画面へのルーティング
 Route::middleware(['auth', 'stamp.correction'])->group(function () {

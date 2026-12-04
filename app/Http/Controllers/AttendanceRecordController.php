@@ -6,6 +6,7 @@ use App\Http\Requests\CreateApplicationRequest;
 use App\Models\Application;
 use App\Models\AttendanceRecord;
 use App\Models\MonthlyAttendance;
+use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,25 +18,20 @@ class AttendanceRecordController extends Controller
     {
         $user = auth()->user();
 
-        // クエリパラメータから指定の月を取得(指定がない場合は今日の日付で今月)
         $dateInput = $request->input('date');
         $date = $dateInput ? Carbon::parse($dateInput) : Carbon::today();
 
-        // 先月・翌月の文字列を作成
         $previousMonth = $date->copy()->subMonth()->format('Y-m-d');
         $nextMonth = $date->copy()->addMonth()->format('Y-m-d');
 
-        // 対象月の初日から末日の日付を取得
         $startOfMonth = $date->copy()->startOfMonth();
         $endOfMonth = $date->copy()->endOfMonth();
 
-        // 月次勤怠の作成(モデルのミューテタが自動で1日に補正)
         $monthlyAttendance = MonthlyAttendance::firstOrCreate([
             'user_id' => $user->id,
             'target_month' => $startOfMonth->format('Y-m-d'),
         ]);
 
-        // 該当の月のリレーションから日次勤怠データの取得。
         $attendances = AttendanceRecord::where('user_id', $user->id)
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->get()
@@ -43,11 +39,9 @@ class AttendanceRecordController extends Controller
                 return Carbon::parse($record->date)->format('Y-m-d');
             });
 
-        // 指定の日数(１ヶ月)をループ
         $formattedAttendanceRecords = [];
         $period = $startOfMonth->daysUntil($endOfMonth); // 対象月の期間を指定。
 
-        // 指定の期間をループして1日毎の配列を作成
         foreach ($period as $day) {
             $dayString = $day->format('Y-m-d');
             $attendance = $attendances->get($dayString);
@@ -73,12 +67,10 @@ class AttendanceRecordController extends Controller
     // 自身の日次勤怠(詳細)を表示
     public function show(AttendanceRecord $attendance): View
     {
-        // 自身の日次勤怠なら詳細を表示　(認可)
         $this->authorize('view', $attendance);
 
         $user = auth()->user();
 
-        // 更新するデータ
         $data = [
             'id' => $attendance->id,
             'year' => Carbon::parse($attendance->date)->format('Y年'),
@@ -101,7 +93,6 @@ class AttendanceRecordController extends Controller
     // 勤怠の修正申請を保存
     public function store(CreateApplicationRequest $request, AttendanceRecord $attendance)
     {
-        // 自身の勤怠なら修正申請できる
         $this->authorize('requestApp', $attendance);
 
         $validated = $request->validated();
@@ -116,7 +107,6 @@ class AttendanceRecordController extends Controller
             'approval_status' => Application::STATUS_PENDING,
         ]);
 
-        // 紐づく休憩データを作成
         if (! empty($validated['new_break_in'])) {
             foreach ($validated['new_break_in'] as $index => $breakIn) {
                 if (! empty($breakIn) && ! empty($validated['new_break_out'][$index])) {
@@ -134,7 +124,6 @@ class AttendanceRecordController extends Controller
     // 勤怠の修正申請一覧
     public function requestIndex(): View
     {
-        // 自身の修正申請勤怠一覧なら見れる
         $user = auth()->user();
 
         $formattedApplications = $user->applications->map(function ($application) {
@@ -156,7 +145,6 @@ class AttendanceRecordController extends Controller
 
         $user = auth()->user();
 
-        // 更新するデータ
         $data = [
             'id' => $application->id,
             'year' => Carbon::parse($application->new_date)->format('Y年'),
@@ -174,5 +162,50 @@ class AttendanceRecordController extends Controller
         ];
 
         return view('user.user-detail', compact('data', 'user'));
+    }
+
+    /**
+     * サマリーの表示機能
+     */
+    public function reportIndex(AttendanceService $service): View
+    {
+        $user = auth()->user();
+
+        // 6ヶ月分（当月を含む過去6ヶ月：5ヶ月前の月初〜当月末）
+        $startMonth = Carbon::today()->subMonths(5)->startOfMonth()->startOfDay();
+        $endMonth = Carbon::today()->endOfMonth()->endOfDay();
+
+        $report = $service->createSummaryReport($user, $startMonth, $endMonth);
+
+        $summary = [
+            'total_work_minutes' => $report->total_work_minutes,
+            'total_overtime_minutes' => $report->total_overtime_minutes,
+            'avg_work_minutes' => $report->avg_work_minutes,
+        ];
+
+        $monthlyRecords = $user->monthlyAttendances()
+            ->whereBetween('target_month', [$startMonth->toDateString(), $endMonth->toDateString()])
+            ->orderBy('target_month')
+            ->get();
+
+        $monthlyTrend = $monthlyRecords->map(fn (MonthlyAttendance $row) => [
+            'month' => Carbon::parse($row->target_month)->format('Y-m-d'),
+            'work_minutes' => $row->work_minutes,
+            'overtime_minutes' => $row->overtime,
+        ]);
+
+        $latestMonth = $monthlyRecords->last();
+
+        $anomalies = [
+            'late_count' => $latestMonth?->late_count ?? 0,
+            'early_leave_count' => $latestMonth?->early_leave_count ?? 0,
+            'long_work_count' => $latestMonth?->long_work_count ?? 0,
+        ];
+
+        return view('reports.index', compact(
+            'summary',
+            'monthlyTrend',
+            'anomalies',
+        ));
     }
 }

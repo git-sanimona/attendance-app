@@ -4,7 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
+use App\Models\MonthlyAttendance;
 use App\Models\User;
+use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Seeder;
@@ -16,37 +18,45 @@ class AttendanceSeeder extends Seeder
      */
     public function run(): void
     {
-        // user1の固定テストデータ作成。
+        $service = app(AttendanceService::class);
+
         $user1 = User::find(1);
+
+        // user1のテストデータ作成
         if ($user1) {
-            // 過去５ヶ月分のデータ作成(各月で平日の15日分)
+
+            $targetMonths = collect();
+
             for ($i = 5; $i >= 1; $i--) {
-                $targetMonth = Carbon::now()->subMonths($i);
+                $targetMonth = Carbon::now()->subMonths($i)->startOfMonth();
+                $targetMonths->push($targetMonth->copy());
+
                 $workDays = $this->getWorkDays($targetMonth, 15);
+                $this->createAttendanceForMonth($user1, $workDays, 'normal', $service);
 
-                foreach ($workDays as $date) {
-                    $attendance = AttendanceRecord::factory()
-                        ->for($user1)
-                        ->normal($date)
-                        ->has(AttendanceBreak::factory()->sequenceBreak(1), 'breaks')
-                        ->create(['date' => $date]);
-
-                }
             }
 
-            // 今月のデータを作成
-            $currentMonth = Carbon::now();
+            $currentMonth = Carbon::now()->startOfMonth();
+            $targetMonths->push($currentMonth->copy());
             $workDaysCurrent = collect($this->getWorkDays($currentMonth, 17))->shuffle();
 
-            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 10)->toArray(), 'normal');
-            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 3)->toArray(), 'overtime');
-            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 2)->toArray(), 'late');
-            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 1)->toArray(), 'earlyLeave');
-            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 1)->toArray(), 'longWorking');
+            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 10)->toArray(), 'normal', $service);
+            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 3)->toArray(), 'overtime', $service);
+            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 2)->toArray(), 'late', $service);
+            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 1)->toArray(), 'earlyLeave', $service);
+            $this->createAttendanceForMonth($user1, $workDaysCurrent->splice(0, 1)->toArray(), 'longWorking', $service);
+
+            foreach ($targetMonths as $month) {
+                $monthly = MonthlyAttendance::firstOrCreate([
+                    'user_id' => $user1->id,
+                    'target_month' => $month->toDateString(),
+                ]);
+
+                $service->monthlyTotals($monthly);
+            }
         }
 
-        // 他ユーザーのテストデータ
-
+        // 他userのテストデータ作成
         $users = User::where('id', '!=', 1)->get();
 
         foreach ($users as $user) {
@@ -79,10 +89,23 @@ class AttendanceSeeder extends Seeder
                     ->working()
                     ->create(['user_id' => $user->id]);
             }
+
+            $lastDate = $today->copy()->startOfMonth();
+
+            foreach ([$startDate->copy(), $lastDate] as $month) {
+                $monthly = MonthlyAttendance::firstOrCreate([
+                    'user_id' => $user->id,
+                    'target_month' => $month->toDateString(),
+                ]);
+
+                $service->monthlyTotals($monthly);
+            }
         }
     }
 
-    // １ヶ月の平日から指定日数分を取得する
+    /*
+     *１ヶ月の平日から指定日数分を取得する
+     */
     private function getWorkDays(Carbon $month, int $limit): array
     {
         $start = $month->copy()->startOfMonth();
@@ -102,18 +125,20 @@ class AttendanceSeeder extends Seeder
     }
 
     // 平日配列を元に勤怠と休憩を作成するメソッド
-    private function createAttendanceForMonth(User $user, array $workDays, string $state): void
+    private function createAttendanceForMonth(User $user, array $workDays, string $state, AttendanceService $service): void
     {
         if (empty($workDays)) {
             return;
         }
 
         foreach ($workDays as $date) {
-            AttendanceRecord::factory()
+            $attendance = AttendanceRecord::factory()
                 ->for($user)
                 ->{$state}($date)
                 ->has(AttendanceBreak::factory()->sequenceBreak(1), 'breaks')
                 ->create(['date' => $date]);
+
+            $service->calculateTimeSave($attendance);
         }
     }
 }

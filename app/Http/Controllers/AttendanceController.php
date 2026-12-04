@@ -18,13 +18,10 @@ class AttendanceController extends Controller
     // 勤怠打刻画面の表示
     public function create(): View
     {
-        // 認証したユーザーを取得
         $user = auth()->user();
 
-        // ユーザーに紐づく最新の勤怠リレーションを事前読み込み
         $user->load('todayAttendanceRecord.breaks');
 
-        // Bladeに渡す日付と時刻のフォーマット
         $now = Carbon::now();
         $formattedDate = $now->isoFormat('YYYY年M月D日(ddd)');
         $formattedTime = $now->format('H:i');
@@ -35,7 +32,6 @@ class AttendanceController extends Controller
     // 打刻処理の振り分け
     public function store(Request $request): RedirectResponse
     {
-        // リクエストされたアクションを取得
         $action = $request->input('action');
 
         return match ($action) {
@@ -50,7 +46,7 @@ class AttendanceController extends Controller
     // 出勤打刻データの受け取り
     protected function clockIn(): RedirectResponse
     {
-        // 二重打刻のチェックと出勤レコードの作成をサービスのトランザクションで処理
+
         $this->attendanceService->clockIn(auth()->id());
 
         return redirect()->back();
@@ -62,7 +58,6 @@ class AttendanceController extends Controller
         $user = auth()->user();
         $attendance = $user->todayAttendanceRecord;
 
-        // もし本日の勤怠打刻がない、または退勤打刻がある場合はリダイレクト
         if (! $attendance || $attendance->clock_out !== null) {
             return redirect()->back();
         }
@@ -75,7 +70,6 @@ class AttendanceController extends Controller
     // 休憩開始打刻データの受け取り
     protected function breakIn(): RedirectResponse
     {
-        // 本日の勤怠があり。かつステータスが出勤中の場合、休憩開始データの登録
         $user = auth()->user();
         $user->load('todayAttendanceRecord.breaks');
         $attendance = $user->todayAttendanceRecord;
@@ -92,7 +86,7 @@ class AttendanceController extends Controller
     // 休憩終了打刻データの受け取り
     protected function breakOut(): RedirectResponse
     {
-        // 休憩中の場合、休憩終了データを更新
+
         $user = auth()->user();
         $user->load('todayAttendanceRecord.breaks');
 

@@ -30,7 +30,18 @@ class AdminRecordController extends Controller
         $users = User::all();
 
         $attendanceRecords = AttendanceRecord::whereDate('date', $date->format('Y-m-d'))
-            ->get();
+            ->get()
+            ->map(function ($attendance) {
+                $attendance->mergeCasts([
+                    'total_break_time' => 'string',
+                    'total_time' => 'string',
+                ]);
+
+                $attendance->total_break_time = $attendance->total_break_time_formatted ?? '';
+                $attendance->total_time = $attendance->total_time_formatted ?? '';
+
+                return $attendance;
+            });
 
         return view('admin.admin-attendance-list', compact(
             'date',
@@ -176,11 +187,28 @@ class AdminRecordController extends Controller
         $this->authorize('view', $application);
 
         $user = $application->user;
+
         $application->load('proposalBreaks');
         foreach ($application->proposalBreaks as $break) {
             $break->break_in = $break->new_break_in;
             $break->break_out = $break->new_break_out;
         }
+
+        $clockIn = filled($application->new_clock_in)
+            ? Carbon::parse($application->new_clock_in)->format('H:i')
+            : '';
+
+        $clockOut = filled($application->new_clock_out)
+            ? Carbon::parse($application->new_clock_out)->format('H:i')
+            : '';
+
+        $application->mergeCasts([
+            'new_clock_in' => 'string',
+            'new_clock_out' => 'string',
+        ]);
+
+        $application->new_clock_in = $clockIn;
+        $application->new_clock_out = $clockOut;
 
         return view('admin.admin-application-detail', compact('user', 'application'));
     }

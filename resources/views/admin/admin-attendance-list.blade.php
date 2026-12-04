@@ -46,29 +46,25 @@
                         </td>
                         <td class="table__description">
                             <p class="table__description--item">
-                                {{ $attendance->clock_in ? Carbon\Carbon::parse($attendance->clock_in)->format('H:i') : '' }}
+                                {{ $attendance->clock_in ? Carbon\Carbon::parse($attendance->clock_in)->format('H:i') : '' }}</p>
+                        </td>
+                        <td class="table__description">
+                            <p class="table__description--item">
+                                {{ $attendance->clock_out ? Carbon\Carbon::parse($attendance->clock_out)->format('H:i') : '' }}</p>
+                        </td>
+                        <td class="table__description">
+                            <p class="table__description--item">
+                                {{ $attendance->total_break_time ? Carbon\Carbon::parse($attendance->total_break_time)->format('G:i') : '' }}
                             </p>
                         </td>
                         <td class="table__description">
                             <p class="table__description--item">
-                                {{ $attendance->clock_out ? Carbon\Carbon::parse($attendance->clock_out)->format('H:i') : '' }}
+                                {{ $attendance->total_time ? Carbon\Carbon::parse($attendance->total_time)->format('G:i') : '' }}
                             </p>
                         </td>
                         <td class="table__description">
-                            <!--休憩時間のカラムを分数で設定した為、時刻形式で表示するようアクセサの呼び出しに $attendance->total_break_time ? Carbon\Carbon::parse($attendance->total_break_time)->format('G:i') : '' を変更-->
-                            <p class="table__description--item">
-                                {{ $attendance->total_break_time ? $attendance->total_break_time_formatted : '' }}
-                            </p>
-                        </td>
-                        <td class="table__description">
-                            <!--労働時間のカラムを分数で設定した為、時刻形式で表示するようアクセサの呼び出しに $attendance->total__time ? Carbon\Carbon::parse($attendance->total_time)->format('G:i') : '' を変更-->
-                            <p class="table__description--item">
-                                {{ $attendance->total_time ? $attendance->total_time_formatted : '' }}
-                            </p>
-                        </td>
-                        <td class="table__description">
-                            <!--url()の'/attendance/'をパスに合わせて変更-->
-                            <a class="table__item--detail-link" href="{{ url('admin/attendance/' . $attendance['id']) }}">詳細</a>
+                            <!--url('/attendance/')をパスに合わせて変更-->
+                            <a class="table__item--detail-link" href="{{ url('/admin/attendance/' . $attendance['id']) }}">詳細</a>
                         </td>
                     </tr>
                 @endif

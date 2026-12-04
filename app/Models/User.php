@@ -76,13 +76,11 @@ class User extends Authenticatable
         return $this->hasMany(MonthlyAttendance::class);
     }
 
-    /** 応用のため一時外す
-     *  1つのユーザーは複数のサマリーを持つ
-     *public function summaryReports(): HasMany
-     *{
-     *    return $this->hasMany(SummaryReport::class);
-     *}
-     */
+    // 1つのユーザーは複数のサマリーを持つ
+    public function summaryReports(): HasMany
+    {
+        return $this->hasMany(SummaryReport::class);
+    }
 
     // 【追加リレーション】本日の勤怠実績
     public function todayAttendanceRecord(): HasOne
@@ -102,6 +100,13 @@ class User extends Authenticatable
         return $this->role === self::ROLE_ADMIN;
     }
 
+    protected function adminStatus(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->IsAdmin(),
+        );
+    }
+
     // ユーザーの勤務状態を判定
     protected function attendanceStatus(): Attribute
     {
@@ -117,8 +122,6 @@ class User extends Authenticatable
                     return '退勤済';
                 }
 
-                // 休憩データ(コレクション)があれば休憩終了時刻がnullのデータが含まれているかチェック。
-                // 含まれていれば休憩中、なければfalse
                 $isBreaking = $todayRecord->breaks
                     ? $todayRecord->breaks->contains(fn ($break) => $break->break_out === null)
                     : false;

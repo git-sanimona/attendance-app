@@ -8,12 +8,20 @@ use App\Models\AttendanceRecord;
 use App\Models\MonthlyAttendance;
 use App\Services\AttendanceService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AttendanceRecordController extends Controller
 {
-    // 自身の月次勤怠を表示
+    public function __construct(
+        private readonly AttendanceService $attendanceService
+    ) {}
+
+    /*
+     * 自身の月次勤怠を表示
+     */
     public function index(Request $request): View
     {
         $user = auth()->user();
@@ -33,24 +41,23 @@ class AttendanceRecordController extends Controller
         ]);
 
         $attendances = AttendanceRecord::where('user_id', $user->id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
+            ->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
             ->get()
             ->keyBy(function ($record) {
                 return Carbon::parse($record->date)->format('Y-m-d');
             });
 
         $formattedAttendanceRecords = [];
-        $period = $startOfMonth->daysUntil($endOfMonth); // 対象月の期間を指定。
+        $period = $startOfMonth->daysUntil($endOfMonth);
 
         foreach ($period as $day) {
-            $dayString = $day->format('Y-m-d');
-            $attendance = $attendances->get($dayString);
+            $attendance = $attendances->get($day->toDateString());
 
             $formattedAttendanceRecords[] = [
                 'id' => $attendance ? $attendance->id : null,
                 'date' => $day->format('Y/m/d'),
-                'clock_in' => $attendance && $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
-                'clock_out' => $attendance && $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
+                'clock_in' => $attendance && $attendance->clock_in ? $attendance->clock_in->format('H:i') : '',
+                'clock_out' => $attendance && $attendance->clock_out ? $attendance->clock_out->format('H:i') : '',
                 'total_break_time' => $attendance && $attendance->total_break_time !== null ? $attendance->total_break_time_formatted : null,
                 'total_time' => $attendance && $attendance->total_time !== null ? $attendance->total_time_formatted : null,
             ];
@@ -64,11 +71,14 @@ class AttendanceRecordController extends Controller
         ));
     }
 
-    // 自身の日次勤怠(詳細)を表示
+    /**
+     * 自身の日次勤怠(詳細)を表示
+     */
     public function show(AttendanceRecord $attendance): View
     {
         $this->authorize('view', $attendance);
 
+        $attendance->load(['breaks', 'applications']);
         $user = auth()->user();
 
         $data = [
@@ -90,38 +100,44 @@ class AttendanceRecordController extends Controller
         return view('user.user-detail', compact('data', 'user'));
     }
 
-    // 勤怠の修正申請を保存
-    public function store(CreateApplicationRequest $request, AttendanceRecord $attendance)
+    /**
+     * 勤怠の修正申請を保存
+     */
+    public function store(CreateApplicationRequest $request, AttendanceRecord $attendance): RedirectResponse
     {
         $this->authorize('requestApp', $attendance);
 
         $validated = $request->validated();
 
-        $application = $attendance->applications()->create([
-            'user_id' => auth()->id(),
-            'attendance_record_id' => $attendance->id,
-            'new_date' => $attendance->date,
-            'new_clock_in' => $validated['new_clock_in'],
-            'new_clock_out' => $validated['new_clock_out'],
-            'comment' => $validated['comment'],
-            'approval_status' => Application::STATUS_PENDING,
-        ]);
+        DB::transaction(function () use ($attendance, $validated) {
+            $application = $attendance->applications()->create([
+                'user_id' => auth()->id(),
+                'attendance_record_id' => $attendance->id,
+                'new_date' => $attendance->date,
+                'new_clock_in' => $validated['new_clock_in'],
+                'new_clock_out' => $validated['new_clock_out'],
+                'comment' => $validated['comment'],
+                'approval_status' => Application::STATUS_PENDING,
+            ]);
 
-        if (! empty($validated['new_break_in'])) {
-            foreach ($validated['new_break_in'] as $index => $breakIn) {
-                if (! empty($breakIn) && ! empty($validated['new_break_out'][$index])) {
-                    $application->proposalBreaks()->create([
-                        'new_break_in' => $breakIn,
-                        'new_break_out' => $validated['new_break_out'][$index],
-                    ]);
+            if (! empty($validated['new_break_in'])) {
+                foreach ($validated['new_break_in'] as $index => $breakIn) {
+                    if (! empty($breakIn) && ! empty($validated['new_break_out'][$index])) {
+                        $application->proposalBreaks()->create([
+                            'new_break_in' => $breakIn,
+                            'new_break_out' => $validated['new_break_out'][$index],
+                        ]);
+                    }
                 }
             }
-        }
+        });
 
         return redirect()->route('stamp.requestIndex');
     }
 
-    // 勤怠の修正申請一覧
+    /**
+     * 勤怠の修正申請一覧
+     */
     public function requestIndex(): View
     {
         $user = auth()->user();
@@ -139,10 +155,14 @@ class AttendanceRecordController extends Controller
         return view('user.user-application-list', compact('user', 'formattedApplications'));
     }
 
+    /**
+     * 申請詳細の表示
+     */
     public function requestShow(Application $application): View
     {
         $this->authorize('view', $application);
 
+        $application->load(['proposalBreaks']);
         $user = auth()->user();
 
         $data = [
@@ -167,15 +187,14 @@ class AttendanceRecordController extends Controller
     /**
      * サマリーの表示機能
      */
-    public function reportIndex(AttendanceService $service): View
+    public function reportIndex(): View
     {
         $user = auth()->user();
 
-        // 6ヶ月分（当月を含む過去6ヶ月：5ヶ月前の月初〜当月末）
         $startMonth = Carbon::today()->subMonths(5)->startOfMonth()->startOfDay();
         $endMonth = Carbon::today()->endOfMonth()->endOfDay();
 
-        $report = $service->createSummaryReport($user, $startMonth, $endMonth);
+        $report = $this->attendanceService->createSummaryReport($user, $startMonth, $endMonth);
 
         $summary = [
             'total_work_minutes' => $report->total_work_minutes,

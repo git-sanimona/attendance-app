@@ -7,9 +7,11 @@ use App\Models\Application;
 use App\Models\AttendanceRecord;
 use App\Models\User;
 use App\Services\AttendanceService;
-use Carbon\Carbon; // 打刻でのバリデーション
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class AdminRecordController extends Controller
 {
@@ -17,8 +19,10 @@ class AdminRecordController extends Controller
         private readonly AttendanceService $attendanceService
     ) {}
 
-    // 全スタッフの日次勤怠一覧表示
-    public function index(Request $request)
+    /*
+     * 全スタッフの日次勤怠一覧表示
+     */
+    public function index(Request $request): View
     {
         $date = $request->query('date')
             ? Carbon::parse($request->query('date'))
@@ -29,7 +33,8 @@ class AdminRecordController extends Controller
 
         $users = User::all();
 
-        $attendanceRecords = AttendanceRecord::whereDate('date', $date->format('Y-m-d'))
+        $attendanceRecords = AttendanceRecord::with(['user', 'breaks'])
+            ->whereDate('date', $date->format('Y-m-d'))
             ->get()
             ->map(function ($attendance) {
                 $attendance->mergeCasts([
@@ -53,12 +58,16 @@ class AdminRecordController extends Controller
 
     }
 
-    // 勤怠詳細表示
-    public function show(AttendanceRecord $attendance)
+    /*
+     *勤怠詳細表示
+     */
+    public function show(AttendanceRecord $attendance): View
     {
         $this->authorize('view', $attendance);
 
         $user = $attendance->user;
+        $attendance->load(['breaks']);
+
         $attendanceRecord = [
             'id' => $attendance->id,
             'year' => Carbon::parse($attendance->date)->format('Y年'),
@@ -77,8 +86,10 @@ class AdminRecordController extends Controller
         return view('admin.admin-detail', compact('attendanceRecord', 'user'));
     }
 
-    // 勤怠の更新
-    public function update(UpdateAttendanceRequest $request, AttendanceRecord $attendance)
+    /*
+     * 勤怠の更新
+     */
+    public function update(UpdateAttendanceRequest $request, AttendanceRecord $attendance): RedirectResponse
     {
         $this->authorize('update', $attendance);
 
@@ -128,16 +139,20 @@ class AdminRecordController extends Controller
         return redirect()->route('admin.index');
     }
 
-    // スタッフ一覧表示
-    public function staffList(User $user)
+    /*
+     * スタッフ一覧表示
+     */
+    public function staffList(): View
     {
         $users = User::all();
 
         return view('admin.staff-list', compact('users'));
     }
 
-    // 特定のスタッフの月次勤怠勤怠一覧表示
-    public function staffShow(Request $request, User $user)
+    /*
+     * 特定のスタッフの月次勤怠の一覧表示
+     */
+    public function staffShow(Request $request, User $user): View
     {
         $inputDate = $request->input('date');
         $date = $inputDate ? Carbon::parse($inputDate) : Carbon::today();
@@ -149,7 +164,7 @@ class AdminRecordController extends Controller
         $endOfMonth = $date->copy()->endOfMonth();
 
         $attendances = AttendanceRecord::where('user_id', $user->id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
+            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
             ->get()
             ->keyBy(function ($record) {
                 return Carbon::parse($record->date)->format('Y-m-d');
@@ -158,15 +173,15 @@ class AdminRecordController extends Controller
         $formattedAttendanceRecords = [];
         $period = $startOfMonth->daysUntil($endOfMonth);
 
-        foreach ($period as $date) {
-            $dateKey = $date->format('Y-m-d');
+        foreach ($period as $day) {
+            $dateKey = $day->format('Y-m-d');
             $record = $attendances->get($dateKey);
 
             $formattedAttendanceRecords[] = [
                 'id' => $record?->id,
-                'date' => $date->format('Y-m-d'),
-                'clock_in' => $record?->clock_in->format('G:i'),
-                'clock_out' => $record?->clock_out->format('G:i'),
+                'date' => $day->format('Y-m-d'),
+                'clock_in' => $record?->clock_in?->format('G:i'),
+                'clock_out' => $record?->clock_out?->format('G:i'),
                 'total_break_time' => $record?->total_break_time_formatted ?? null,
                 'total_time' => $record?->total_time_formatted ?? null,
             ];
@@ -181,8 +196,10 @@ class AdminRecordController extends Controller
         ));
     }
 
-    // 修正申請の詳細
-    public function appShow(Request $request, Application $application)
+    /**
+     * 修正申請の詳細
+     */
+    public function appShow(Application $application): View
     {
         $this->authorize('view', $application);
 
@@ -213,8 +230,10 @@ class AdminRecordController extends Controller
         return view('admin.admin-application-detail', compact('user', 'application'));
     }
 
-    // 修正申請の承認
-    public function appUpdate(Request $request, Application $application)
+    /*
+     * 修正申請の承認
+     */
+    public function appUpdate(Application $application): RedirectResponse
     {
         $this->authorize('update', $application);
         $attendance = $application->attendanceRecord;

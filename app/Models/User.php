@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// ユーザーが新規登録した際に、メールアドレスの所有確認（メール認証）を必須にする
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable; // メール通知のトレイトを使うなら必要
 use Laravel\Sanctum\HasApiTokens; // 公開APIにするなら必要
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable; // 最終的なインポートに合わせて調整
 
@@ -54,60 +54,77 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'role' => 'integer',
-        // 'email_verified_at',
-        // 今回はメール認証済みに管理者からの操作はないため不要,
     ];
 
-    // 1つのユーザーは複数の勤怠実績を持つ
+    /**
+     * 1つのユーザーは複数の勤怠実績を持つ
+     */
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class);
     }
 
-    // 1つのユーザーは複数の申請を出す
+    /**
+     * 1つのユーザーは複数の申請を出す
+     */
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);
     }
 
-    // 1つのユーザーは複数の月次集計を持つ
+    /**
+     * 1つのユーザーは複数の月次集計を持つ
+     */
     public function monthlyAttendances(): HasMany
     {
         return $this->hasMany(MonthlyAttendance::class);
     }
 
-    // 1つのユーザーは複数のサマリーを持つ
+    /**
+     * 1つのユーザーは複数のサマリーを持つ
+     */
     public function summaryReports(): HasMany
     {
         return $this->hasMany(SummaryReport::class);
     }
 
-    // 【追加リレーション】本日の勤怠実績
+    /**
+     * 【追加リレーション】本日の勤怠実績
+     */
     public function todayAttendanceRecord(): HasOne
     {
         return $this->hasOne(AttendanceRecord::class)->whereDate('date', now());
     }
 
-    // 【経由リレーション】ユーザーが持つ全ての休憩実績を取得（User -> AttendanceRecord -> AttendanceBreak）
+    /**
+     * 【経由リレーション】ユーザーが持つ全ての休憩実績を取得（User -> AttendanceRecord -> AttendanceBreak）
+     */
     public function breaks(): HasManyThrough
     {
         return $this->hasManyThrough(AttendanceBreak::class, AttendanceRecord::class);
     }
 
-    // ユーザーか管理者かどうか判定（Policyで使用予定）
+    /**
+     * ユーザーか管理者かどうか判定
+     */
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
     }
 
+    /**
+     * Bladeで管理者の判定をisAdmin()で行う為にアクセサを設定
+     */
     protected function adminStatus(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->IsAdmin(),
+            get: fn () => $this->isAdmin(),
         );
     }
 
-    // ユーザーの勤務状態を判定
+    /**
+     * ユーザーの勤務状態を判定
+     */
     protected function attendanceStatus(): Attribute
     {
         return Attribute::make(

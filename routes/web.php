@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminRecordController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecordController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
@@ -39,15 +40,26 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/staff/list', [AdminRecordController::class, 'staffList'])->name('admin.staffList');
 
     Route::get('/attendance/staff/{user}', [AdminRecordController::class, 'staffShow'])->name('admin.staffShow');
-    Route::post('/attendance/staff/{user}', [AdminRecordController::class, 'staffShow'])->name('admin.staffShow.csv');
 });
 
-// 管理者用承認画面へのルーティング
+// 管理者用承認画面とCSV出力機能へのルーティング
 Route::middleware('admin')->group(function () {
     Route::get('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appShow'])->name('adminApp.show');
     Route::post('/stamp_correction_request/approve/{application}', [AdminRecordController::class, 'appUpdate'])->name('adminApp.update');
 
+    Route::post('/export', [AdminRecordController::class, 'staffShowCsv'])->name('admin.staffShowCsv');
 });
+
+// 再送認証メール
+Route::post('/email/verification-notification', function (Request $request) {
+    if ($request->user()->hasVerifiedEmail()) {
+        return redirect()->intended(config('fortify.home', '/attendance'));
+    }
+
+    $request->user()->sendEmailVerificationNotification();
+
+    return back()->with('message', '認証メールを再送しました。');
+})->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
 // 一般ユーザー用ログイン画面
 Route::get('/login', [AuthenticatedSessionController::class, 'create'])

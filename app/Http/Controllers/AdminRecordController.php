@@ -10,6 +10,7 @@ use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -194,6 +195,73 @@ class AdminRecordController extends Controller
             'user',
             'formattedAttendanceRecords'
         ));
+    }
+
+    /**
+     * CSV出力機能
+     */
+    public function staffShowCsv(Request $request): Response
+    {
+        $user = User::findOrFail($request->input('user_id'));
+        $targetMonth = Carbon::createFromFormat('Y-m', $request->input('year_month'));
+        $records = AttendanceRecord::with('breaks')
+            ->where('user_id', $user->id)
+            ->whereYear('date', $targetMonth->year)
+            ->whereMonth('date', $targetMonth->month)
+            ->orderBy('date')
+            ->get();
+
+        $csvHeader = [
+            'ID',
+            'お名前',
+            '年',
+            '月',
+            '日付',
+            '出勤',
+            '退勤',
+            '休憩',
+            '合計',
+        ];
+
+        $rows = [$csvHeader];
+
+        foreach ($records as $record) {
+            $date = Carbon::parse($record->date);
+
+            $rows[] = [
+                $user->id,
+                $user->name,
+                $date->format('Y'),
+                $date->format('n'),
+                $date->format('Y-m-d'),
+                $record->clock_in?->format('G:i') ?? '',
+                $record->clock_out?->format('G:i') ?? '',
+                $record->total_break_time_formatted
+                ? Carbon::parse($record->total_break_time_formatted)->format('G:i')
+                : '',
+                $record->total_time_formatted
+                ? Carbon::parse($record->total_time_formatted)->format('G:i')
+                : '',
+            ];
+        }
+
+        $stream = fopen('php://temp', 'r+b');
+
+        foreach ($rows as $row) {
+            fputcsv($stream, $row);
+        }
+        rewind($stream);
+
+        $csv = str_replace("\n", "\r\n", stream_get_contents($stream));
+        fclose($stream);
+
+        $csv = mb_convert_encoding($csv, 'SJIS-win', 'UTF-8');
+        $filename = "{$user->name}_{$targetMonth->format('Y年m月')}_勤怠一覧.csv";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=Shift_JIS',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
     }
 
     /**

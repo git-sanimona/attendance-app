@@ -10,12 +10,13 @@ use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
-    // サービスクラスの依存性の注入
     public function __construct(
         protected AttendanceService $attendanceService
     ) {}
 
-    // 勤怠打刻画面の表示
+    /**
+     * 勤怠打刻画面の表示
+     */
     public function create(): View
     {
         $user = auth()->user();
@@ -29,7 +30,9 @@ class AttendanceController extends Controller
         return view('user.attendance-register', compact('user', 'formattedDate', 'formattedTime'));
     }
 
-    // 打刻処理の振り分け
+    /**
+     * 打刻処理の振り分け
+     */
     public function store(Request $request): RedirectResponse
     {
         $action = $request->input('action');
@@ -43,7 +46,9 @@ class AttendanceController extends Controller
         };
     }
 
-    // 出勤打刻データの受け取り
+    /**
+     * 出勤打刻データの受け取り
+     */
     protected function clockIn(): RedirectResponse
     {
 
@@ -52,7 +57,9 @@ class AttendanceController extends Controller
         return redirect()->back();
     }
 
-    // 退勤打刻データの受け取り
+    /**
+     * 退勤打刻データの受け取り
+     */
     protected function clockOut(): RedirectResponse
     {
         $user = auth()->user();
@@ -67,7 +74,9 @@ class AttendanceController extends Controller
         return redirect()->back();
     }
 
-    // 休憩開始打刻データの受け取り
+    /**
+     * 休憩開始打刻データの受け取り
+     */
     protected function breakIn(): RedirectResponse
     {
         $user = auth()->user();
@@ -83,7 +92,9 @@ class AttendanceController extends Controller
         return redirect()->back();
     }
 
-    // 休憩終了打刻データの受け取り
+    /**
+     * 休憩終了打刻データの受け取り
+     */
     protected function breakOut(): RedirectResponse
     {
 

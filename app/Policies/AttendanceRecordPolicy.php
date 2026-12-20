@@ -10,33 +10,38 @@ use Illuminate\Auth\Access\Response;
 class AttendanceRecordPolicy
 {
     /**
-     * Determine whether the user can view the model.
+     * 管理者は勤怠の全ての認可がある。
      */
-    public function view(User $user, AttendanceRecord $attendance): bool
+    public function before(User $user, string $ability): ?bool
     {
-
-        // 管理者は全てのユーザー、一般ユーザーは自身の勤怠の詳細が表示できる
         if ($user->role === User::ROLE_ADMIN) {
             return true;
         }
 
+        return null;
+    }
+
+    /**
+     * 一般ユーザーは自身の勤怠の詳細が表示できる
+     */
+    public function view(User $user, AttendanceRecord $attendance): bool
+    {
         return $attendance->user_id === $user->id;
     }
 
-    // 一般ユーザーは自身の勤怠修正を申請できる。
+    /**
+     * 一般ユーザーは自身の勤怠修正を申請できる。
+     */
     public function requestApp(User $user, AttendanceRecord $attendance): Response
     {
-        // 一般ユーザーであること
         if ($user->role !== User::ROLE_USER) {
             return Response::deny('自身の勤怠のみ修正申請が可能です');
         }
 
-        // 自身の勤怠であること
         if ($attendance->user_id !== $user->id) {
             return Response::deny('自身の勤怠データのみ修正申請が可能です');
         }
 
-        // 承認待ちの申請か
         $pending = $attendance->applications()
             ->where('approval_status', Application::STATUS_PENDING)
             ->exists();
@@ -49,11 +54,27 @@ class AttendanceRecordPolicy
     }
 
     /**
-     * Determine whether the user can update the model.
+     * 管理者は勤怠を修正できる。
+     * 【Api: 自身の勤怠なら修正できる。】
      */
-    public function update(User $user, AttendanceRecord $attendance): bool
+    public function update(User $user, AttendanceRecord $attendance): Response
     {
-        // 管理者は勤怠を修正できる
-        return $user->role === User::ROLE_ADMIN;
+        if (! request()->is('api/*') || $user->id !== $attendance->user_id) {
+            return Response::deny('この操作を実行する権限がありません。');
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * 【Api: 自身の勤怠なら修正できる。】
+     */
+    public function delete(User $user, AttendanceRecord $attendance): Response
+    {
+        if (! request()->is('api/*') || $user->id !== $attendance->user_id) {
+            return Response::deny('この操作を実行する権限がありません。');
+        }
+
+        return Response::allow();
     }
 }

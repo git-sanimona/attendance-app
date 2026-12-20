@@ -9,14 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable; // メール通知のトレイトを使うなら必要
-use Laravel\Sanctum\HasApiTokens; // 公開APIにするなら必要
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable; // 最終的なインポートに合わせて調整
+    use HasApiTokens, HasFactory, Notifiable;
 
-    // モデル内に定数を定義する（Enumの代わり）
     public const ROLE_USER = 0;
 
     public const ROLE_ADMIN = 1;
